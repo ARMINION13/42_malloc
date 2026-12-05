@@ -19,7 +19,7 @@ all: $(OBJS)
 	@echo "                                     "
 
 	$(GCC) $(GCC_FLAGS) -shared $(OBJS) -o $(LIB_NAME)
-	$(GCC) $(GCC_FLAGS) main.c -o $(NAME)
+	$(GCC) $(GCC_FLAGS) main.c $(OBJS) -o $(NAME)
 	
 	
 

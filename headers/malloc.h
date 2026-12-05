@@ -4,6 +4,14 @@
 # include <unistd.h>
 # include <sys/mman.h>
 
+typedef struct  Arena {
+
+    struct Heap    *TINY;
+    struct Heap    *SMALL;
+    struct Heap    *LARGE;
+
+}               Arena;
+
 typedef struct  Heap {
 
     size_t  size; // tamaño total del heap
@@ -50,7 +58,11 @@ typedef struct  Chunk {
 
 void            *malloc(size_t size);
 void            free(void *ptr);
-//void            heap_visualize(Heap *TINY, Heap *SMALL);
+void            *realloc(void *chunk, size_t size);
+void            show_alloc_mem();
+
+//Funciones no obligatorias
+
 size_t          unflag_size(size_t size);
 size_t          set_flags(size_t hex, size_t size);
 size_t          get_flags(size_t size);
@@ -58,13 +70,16 @@ void            fix_free_bin(Heap *ptr_h);
 void            link_heap(Heap *new, Heap **list);
 void            unlink_chunk(Chunk *old);
 void            unlink_heap(Heap *old);
+void            munmap_heap(Heap *heap, size_t type);
 size_t          parse_chunk_size(size_t size);
 size_t          parse_heap_size(size_t size);
 bool            is_free(Chunk *chunk);
+Chunk           *ft_split(Chunk *ptr_c, size_t size, size_t min_split_size);
 void            link_free_chunk(Chunk *new);
-
-
-
+void        	*ft_memcpy(void *b, const void *c, size_t len);
+void            ft_putaddr_fd(void *ptr, int fd);
+void            ft_putnbr_fd(size_t n, int fd);
+size_t          ft_strlen(const char *str);
 
 
 

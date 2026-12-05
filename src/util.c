@@ -1,29 +1,82 @@
 #include "../headers/malloc.h"
 
-// void heap_visualize(Heap *TINY, Heap *SMALL) 
-// {
-//     Heap    *heap;
-//     Chunk   *chunk;
 
-//     heap = TINY;
-//     while (heap != NULL && heap->next != NULL)
-//     {
-//         printf("\n--- ESTADO DEL TINY %i ---\n", it++);
-//         chunk = (heap + 1);
-//         while (chunk->next != NULL)
-//         {
-//             printf("[%s | flags: %zu bytes | addr: %p]\n", get_flags(chunk->size), unflag_size(curr->size), (void*)curr);
-//             curr = curr->next;
-//         }
-//         printf("------------------------\n");
-//         heap = heap->next;
-//     }
-// }
+size_t	ft_strlen(const char *str)
+{
+	size_t	a;
+
+	a = 0;
+	while (str[a])
+		a++;
+	return (a);
+}
+
+void    ft_putaddr_fd(void *ptr, int fd)
+{
+    char        *base = "0123456789ABCDEF";
+    size_t      addr = (size_t)ptr;
+    char        str[2 + sizeof(size_t) * 2];
+    int         i;
+
+    str[0] = '0';
+    str[1] = 'x';
+    i = 2 + (int)(sizeof(size_t) * 2);
+    while (--i >= 2)
+    {
+        str[i] = base[addr & 0xFU];
+        addr >>= 4;
+    }
+    write(fd, str, 2 + sizeof(size_t) * 2);
+}
+
+void    ft_putnbr_fd(size_t n, int fd)
+{
+	long int	nbr;
+	char		a;
+
+	nbr = n;
+	if (nbr < 0)
+	{
+		nbr = nbr * -1;
+		write(fd, "-", 1);
+	}
+	if (nbr >= 10)
+	{
+		ft_putnbr_fd(nbr / 10, fd);
+		a = (nbr % 10) + '0';
+		write(fd, &a, 1);
+	}
+	else
+	{
+		a = (nbr % 10) + '0';
+		write(fd, &a, 1);
+	}
+}
+
+void	*ft_memcpy(void *b, const void *c, size_t len)
+{
+	char		*ptr;
+	const char	*ptr2;
+
+	ptr2 = c;
+	ptr = b;
+	if (b == 0 && c == 0)
+		return (0);
+	while (len != 0)
+	{
+		*(ptr++) = *(ptr2++);
+		len--;
+	}
+	return (b);
+}
 
 bool is_free(Chunk *chunk)
 {
     size_t flags;
-
+    //TODO : Cuidado con esta funcion que devuelve lo mismo cuando no es free que cuando es NULL
+    if (!chunk)
+        return false;
+    
     flags = get_flags(chunk->size);
     if (flags != 2 && flags != 3 && flags != 6 && flags != 7)
         return false;
@@ -55,7 +108,7 @@ void fix_free_bin(Heap *ptr_h)
 
     aux = ptr_h->free_bin;
     flags = get_flags(aux->size);
-    while (!is_free(aux))
+    while (!is_free(aux) && aux)
         aux = aux->fwd;
     ptr_h->free_bin = aux;
 }
@@ -75,29 +128,38 @@ void  link_heap(Heap *new, Heap **list)
     while (it->fwd != NULL)
         it = it->fwd;
     it->fwd = new;
-    new->bck = *list;
+    new->bck = it;
 }
 
 void  link_free_chunk(Chunk *new)
 {
     Chunk *ptr_c;
-    size_t flags;
+    Heap  *ptr_h;
     size_t real_size;
 
     ptr_c = new;
-    flags = get_flags(ptr_c->size);
+    ptr_h = NULL;
     while (ptr_c->prev_size > 0 && !is_free(ptr_c))
-    {
         ptr_c = (Chunk *)((char *)ptr_c - ptr_c->prev_size);
-        flags = get_flags(ptr_c->size);
-    }
     if (ptr_c->prev_size == 0)
-        ptr_c = ((Heap *)(ptr_c - 1))->free_bin;
-    new->bck = ptr_c->bck;
-    if (ptr_c->bck)
-        ptr_c->bck->fwd = new;
-    new->fwd = ptr_c;
-    ptr_c->bck = new;
+    {
+        ptr_h = (Heap *)(ptr_c - 1);
+        ptr_c = ptr_h->free_bin;
+        ptr_h->free_bin = new;
+        if (ptr_c)
+            ptr_c->bck = new;
+        new->bck = NULL;
+        new->fwd = ptr_c;
+        return ;
+    }
+    else
+    {
+        new->bck = ptr_c;
+        if (ptr_c->fwd)
+            ptr_c->fwd->bck = new;
+        new->fwd = ptr_c->fwd;
+        ptr_c->fwd = new;
+    }
 }
 
 void unlink_chunk(Chunk *old)
@@ -129,31 +191,6 @@ void unlink_heap(Heap *old)
     if(fwd)
         fwd->bck = bck;
 }
-
-// void ft_putnbr_size_t(size_t n)
-// {
-//     char    buffer[32];
-//     int     i;
-
-//     i = 31;
-//     buffer[i] = '\0';
-
-//     if (n == 0)
-//     {
-//         buffer[--i] = '0';
-//     }
-//     else
-//     {
-//         while (n > 0)
-//         {
-//             buffer[--i] = (n % 10) + '0';
-//             n /= 10;
-//         }
-//     }
-
-//     // Usamos el descriptor 2 (stderr) para impresión inmediata sin búfer
-//     write(2, &buffer[i], 31 - i);
-// }
 
 size_t parse_chunk_size(size_t size)
 {
