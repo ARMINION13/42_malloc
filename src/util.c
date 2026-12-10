@@ -1,6 +1,8 @@
 #include "../headers/malloc.h"
 
 
+// Funciones de la libft
+
 size_t	ft_strlen(const char *str)
 {
 	size_t	a;
@@ -29,7 +31,7 @@ void    ft_putaddr_fd(void *ptr, int fd)
     write(fd, str, 2 + sizeof(size_t) * 2);
 }
 
-void    ft_putnbr_fd(size_t n, int fd)
+void    ft_putnbr_fd(int n, int fd)
 {
 	long int	nbr;
 	char		a;
@@ -70,10 +72,14 @@ void	*ft_memcpy(void *b, const void *c, size_t len)
 	return (b);
 }
 
+// Funciones Auxiliares de mi malloc
+
+////// Funciones de flags del Size
+
 bool is_free(Chunk *chunk)
 {
     size_t flags;
-    //TODO : Cuidado con esta funcion que devuelve lo mismo cuando no es free que cuando es NULL
+    //Cuidado con esta funcion que devuelve lo mismo cuando no es free que cuando es NULL
     if (!chunk)
         return false;
     
@@ -101,23 +107,26 @@ size_t get_flags(size_t size)
     return size - (size & ~0x7); // Tamaño con flags
 }
 
+////// Funcion para evitar que el puntero free_bin no sea free
+
 void fix_free_bin(Heap *ptr_h)
 {
-    Chunk *aux;
-    size_t flags;
+    Chunk *ptr_c;
 
-    aux = ptr_h->free_bin;
-    flags = get_flags(aux->size);
-    while (!is_free(aux) && aux)
-        aux = aux->fwd;
-    ptr_h->free_bin = aux;
+    ptr_c = ptr_h->free_bin;
+    while (!is_free(ptr_c) && ptr_c)
+        ptr_c = ptr_c->fwd;
+    ptr_h->free_bin = ptr_c;
+
 }
+
+////// Funciones para añadir y eliminar nodos
 
 void  link_heap(Heap *new, Heap **list)
 {
-    Heap *it;
+    Heap *ptr_h;
 
-    it = *list;
+    ptr_h = *list;
     if (!new)
         return;
     if (!*list)
@@ -125,10 +134,10 @@ void  link_heap(Heap *new, Heap **list)
         *list = new;
         return;
     }
-    while (it->fwd != NULL)
-        it = it->fwd;
-    it->fwd = new;
-    new->bck = it;
+    while (ptr_h->fwd != NULL)
+        ptr_h = ptr_h->fwd;
+    ptr_h->fwd = new;
+    new->bck = ptr_h;
 }
 
 void  link_free_chunk(Chunk *new)
@@ -141,7 +150,7 @@ void  link_free_chunk(Chunk *new)
     ptr_h = NULL;
     while (ptr_c->prev_size > 0 && !is_free(ptr_c))
         ptr_c = (Chunk *)((char *)ptr_c - ptr_c->prev_size);
-    if (ptr_c->prev_size == 0)
+    if (ptr_c->prev_size == 0 && !is_free(ptr_c))
     {
         ptr_h = (Heap *)(ptr_c - 1);
         ptr_c = ptr_h->free_bin;
@@ -192,6 +201,8 @@ void unlink_heap(Heap *old)
         fwd->bck = bck;
 }
 
+////// Funciones para arreglar los Sizes
+
 size_t parse_chunk_size(size_t size)
 {
     size_t aux;
@@ -210,7 +221,7 @@ size_t parse_heap_size(size_t size)
     size_t offset = 0;
 
     offset = sysconf(_SC_PAGESIZE); // tamaño de la pagina de mi sistema operativo
-    if (offset < 0)
+    if (offset <= 0)
         return -1;
     if (size <= TINY_CHUNK)
         return (offset * TINY_HEAP);
@@ -223,4 +234,34 @@ size_t parse_heap_size(size_t size)
     aux = (aux * offset);
 
     return (aux);
+}
+
+////// Funcion para crear nodos (CHUNKS)
+
+Heap *create_heap(size_t size)
+{
+    Heap *ptr_h = NULL;
+    Chunk *ptr_c = NULL;
+
+    size = parse_heap_size(size);
+    if (size == 0)
+        return NULL;
+
+    ptr_h = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (ptr_h == MAP_FAILED)
+        return NULL;
+
+    // Inicializacion del header del heap o zona
+    ptr_h->size = size;
+    ptr_h->free_bin = (Chunk *)(ptr_h + 1);
+    ptr_h->fwd = NULL;
+    ptr_h->bck = NULL;
+    // Inicializacion del header del chunk
+    ptr_c = (Chunk *)(ptr_h + 1);
+    ptr_c->prev_size = 0;
+    ptr_c->size = set_flags(0x6, (ptr_h->size - HEAP_HEADER_SIZE));
+    ptr_c->fwd = NULL;
+    ptr_c->bck = NULL;
+    
+    return ptr_h;
 }

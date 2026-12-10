@@ -1,6 +1,10 @@
 #include "../headers/malloc.h"
 #include <string.h>
 
+// Funcion grande que:
+////// Combina logicas del free y del malloc pero adaptadas
+////// Usa free & malloc en caso de adaptarse adecuadamente
+
 void *realloc(void *chunk, size_t resize)
 {
     Chunk   *ptr_c;
@@ -13,7 +17,10 @@ void *realloc(void *chunk, size_t resize)
     if (!chunk)
         return malloc(resize);
     if (resize == 0)
+    {
         free(chunk);
+        return NULL;
+    }
 
     copy = NULL;
     ptr_c = ((Chunk *)chunk) - 1;
@@ -37,13 +44,20 @@ void *realloc(void *chunk, size_t resize)
         {
             if (resize <= (size_used + unflag_size(fwd->size)))
             {
-                fwd = ft_split(fwd, resize - raw_size, min_split_size);
+                if ((resize - raw_size) < MIN_CHUNK_SIZE)
+                    resize = MIN_CHUNK_SIZE;
+                else
+                    resize = (resize - raw_size);
+                fwd = ft_split(fwd, resize, min_split_size);
                 ptr_c->size = raw_size + unflag_size(fwd->size);
                 return chunk;
             }
         }
         else if (resize < raw_size && (raw_size - resize) >= min_split_size)
         {
+            fwd = (Chunk *)((char *)ptr_c + unflag_size(ptr_c->size));
+            if (fwd)
+                fwd->prev_size = (ptr_c->size - resize);
             fwd = (Chunk *)((char *)ptr_c + resize);
             fwd->prev_size = resize;
             fwd->size = (ptr_c->size - resize);
@@ -54,8 +68,11 @@ void *realloc(void *chunk, size_t resize)
             return chunk;
         }
     }
-    copy = malloc(resize);
-    ft_memcpy(copy, chunk, resize);
+    copy = malloc(resize - CHUNK_HEADER_SIZE);
+    if (resize > raw_size)
+        ft_memcpy(copy, chunk, raw_size - CHUNK_HEADER_SIZE);
+    else
+        ft_memcpy(copy, chunk, resize - CHUNK_HEADER_SIZE);
     free(chunk);
     chunk = copy;
 

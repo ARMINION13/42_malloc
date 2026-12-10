@@ -73,12 +73,13 @@ void            unlink_heap(Heap *old);
 void            munmap_heap(Heap *heap, size_t type);
 size_t          parse_chunk_size(size_t size);
 size_t          parse_heap_size(size_t size);
+Heap            *create_heap(size_t size);
 bool            is_free(Chunk *chunk);
 Chunk           *ft_split(Chunk *ptr_c, size_t size, size_t min_split_size);
 void            link_free_chunk(Chunk *new);
 void        	*ft_memcpy(void *b, const void *c, size_t len);
 void            ft_putaddr_fd(void *ptr, int fd);
-void            ft_putnbr_fd(size_t n, int fd);
+void            ft_putnbr_fd(int n, int fd);
 size_t          ft_strlen(const char *str);
 
 

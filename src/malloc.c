@@ -6,6 +6,8 @@ static Arena ARENA = {
     .LARGE = NULL
 };
 
+// Funcion para desmapear un HEAP pero con acceso a la ARENA
+
 void    munmap_heap(Heap *heap, size_t type)
 {
     Heap    **ptr_h = NULL;
@@ -19,13 +21,16 @@ void    munmap_heap(Heap *heap, size_t type)
 
     if (heap == *ptr_h)
     {
-        heap->bck = NULL;
         *ptr_h = heap->fwd;
+        if (*ptr_h)
+            (*ptr_h)->bck = NULL;
     }
     else
         unlink_heap(heap);
     munmap(heap, heap->size);
 }
+
+// Funciones de visualizacion de la memoria alojada con acceso a la ARENA
 
 size_t  show_zone(Heap *ptr_h, char *type)
 {
@@ -42,7 +47,7 @@ size_t  show_zone(Heap *ptr_h, char *type)
         write(1, " : ", 3);
         ft_putaddr_fd((void *)ptr_h, 1);
         write(1, "\n", 1);
-        while (ptr_c != end)
+        while (ptr_c != end && ptr_c->size)
         {
             next = (Chunk *)((char *)ptr_c + unflag_size(ptr_c->size));
             if (!is_free(ptr_c))
@@ -75,33 +80,8 @@ void show_alloc_mem()
     write(1, " bytes\n", 8);
 }
 
-Heap *create_zone(size_t size)
-{
-    Heap *ptr_h = NULL;
-    Chunk *ptr_c = NULL;
-
-    size = parse_heap_size(size);
-    if (size == 0)
-        return NULL;
-
-    ptr_h = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    if (ptr_h == MAP_FAILED)
-        return NULL;
-
-    // Inicializacion del header del heap o zona
-    ptr_h->size = size;
-    ptr_h->free_bin = (Chunk *)(ptr_h + 1);
-    ptr_h->fwd = NULL;
-    ptr_h->bck = NULL;
-    // Inicializacion del header del chunk
-    ptr_c = (Chunk *)(ptr_h + 1);
-    ptr_c->prev_size = 0;
-    ptr_c->size = set_flags(0x6, (ptr_h->size - HEAP_HEADER_SIZE));
-    ptr_c->fwd = NULL;
-    ptr_c->bck = NULL;
-    
-    return ptr_h;
-}
+// Fases del Malloc:
+////// Funcion para dividir el chunk para no usar memoria de mas.
 
 Chunk *ft_split(Chunk *ptr_c, size_t size, size_t min_split_size)
 {
@@ -111,7 +91,7 @@ Chunk *ft_split(Chunk *ptr_c, size_t size, size_t min_split_size)
     {
         unused = (Chunk *)((char *)ptr_c + size);
         unused->prev_size = size;
-        unused->size = set_flags(0x2, ptr_c->size - size);
+        unused->size = set_flags(0x2, unflag_size(ptr_c->size) - size);
         unused->fwd = ptr_c->fwd;
         unused->bck = ptr_c->bck;
         if (unused->fwd)
@@ -129,6 +109,10 @@ Chunk *ft_split(Chunk *ptr_c, size_t size, size_t min_split_size)
 
     return ptr_c;
 }
+
+////// Funcion para:
+////////// Buscar un CHUNK adecuado ya libre
+////////// O mapear nueva memoria (HEAP)
 
 Chunk *find_free_chunk(size_t size)
 {
@@ -161,12 +145,12 @@ Chunk *find_free_chunk(size_t size)
     {
         if (size <= TINY_CHUNK)
         {
-            ptr_h = create_zone(TINY_HEAP);
+            ptr_h = create_heap(size);
             link_heap(ptr_h, &(ARENA.TINY));
         }
         else if (size <= SMALL_CHUNK)
         {
-            ptr_h = create_zone(SMALL_HEAP);
+            ptr_h = create_heap(size);
             link_heap(ptr_h, &(ARENA.SMALL));
         }
         if (!ptr_h)
@@ -179,6 +163,11 @@ Chunk *find_free_chunk(size_t size)
     return ptr_c;
 }
 
+////// Funcion principal: 
+////////// Maneja los escenarios de "user's misuse"
+////////// Crea las primera HEAPs 
+////////// Devuelve el CHUNK adecuado
+
 void *malloc(size_t size)
 {
     Chunk *ptr_c = NULL;
@@ -186,20 +175,21 @@ void *malloc(size_t size)
 
     if (!size)
         return NULL;
+
     size = parse_chunk_size(size);
     if (size <= TINY_CHUNK && ARENA.TINY == NULL)
-        link_heap(create_zone(size), &(ARENA.TINY));
-    else if (size <= SMALL_CHUNK && ARENA.SMALL == NULL)
-        link_heap(create_zone(size), &(ARENA.SMALL));
+        link_heap(create_heap(size), &(ARENA.TINY));
+    else if (size > TINY_CHUNK && size <= SMALL_CHUNK && ARENA.SMALL == NULL)
+        link_heap(create_heap(size), &(ARENA.SMALL));
     else if (size > SMALL_CHUNK)
     {
-        ptr_h = create_zone(size);
+        ptr_h = create_heap(size);
         if (!ptr_h)
-            return NULL;        
+            return NULL;
         link_heap(ptr_h, &(ARENA.LARGE));
         ptr_c = ptr_h->free_bin;
         ptr_c->size = set_flags(0x4, ptr_c->size);
-        fix_free_bin(ptr_h);
+        ptr_h->free_bin = NULL;
         return (void *)(ptr_c + 1);
     }
     ptr_c = find_free_chunk(size);
