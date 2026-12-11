@@ -5,6 +5,7 @@ ifeq ($(HOSTTYPE),)
 endif
 
 LIB_NAME = libft_malloc_$(HOSTTYPE).so
+SYMLINK = libft_malloc.so
 GCC = gcc
 GCC_FLAGS = -Wall -Wextra -Werror
 
@@ -19,7 +20,8 @@ all: $(OBJS)
 	@echo "                                     "
 
 	$(GCC) $(GCC_FLAGS) -shared $(OBJS) -o $(LIB_NAME)
-	$(GCC) $(GCC_FLAGS) main.c $(OBJS) -o $(NAME)
+	ln -sf $(LIB_NAME) $(SYMLINK)
+	$(GCC) $(GCC_FLAGS) main.c $(SYMLINK) -Wl,-rpath,. -o $(NAME)
 	
 	
 
@@ -29,8 +31,8 @@ clean:
 	@echo "# - - - - - - C L E A N - - - - - - #"
 	@echo "# - - - - - - - - - - - - - - - - - #"
 	@echo "                                     "
-	@echo "rm -f $(NAME) $(LIB_NAME)"
-	@rm -f $(NAME) $(LIB_NAME)
+	@echo "rm -f $(NAME) $(LIB_NAME) $(SYMLINK)"
+	@rm -f $(NAME) $(LIB_NAME) $(SYMLINK)
 	@echo "rm -f $(OBJS)"
 	@rm -f $(OBJS)
 

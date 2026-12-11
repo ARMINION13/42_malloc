@@ -1,11 +1,8 @@
 #include "./headers/malloc.h"
-
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-
-void	show_alloc_mem(void);
 
 static void	put_str(const char *s)
 {
