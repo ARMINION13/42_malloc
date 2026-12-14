@@ -1,4 +1,4 @@
-#include "../headers/malloc.h"
+#include "../includes/malloc.h"
 
 
 // Funciones de la libft
@@ -76,17 +76,17 @@ void	*ft_memcpy(void *b, const void *c, size_t len)
 
 ////// Funciones de flags del Size
 
-bool is_free(Chunk *chunk)
+int is_free(Chunk *chunk)
 {
     size_t flags;
     //Cuidado con esta funcion que devuelve lo mismo cuando no es free que cuando es NULL
     if (!chunk)
-        return false;
+        return 0;
     
     flags = get_flags(chunk->size);
     if (flags != 2 && flags != 3 && flags != 6 && flags != 7)
-        return false;
-    return true;
+        return 0;
+    return 1;
 }
 
 size_t unflag_size(size_t size)

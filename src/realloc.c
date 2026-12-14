@@ -1,4 +1,4 @@
-#include "../headers/malloc.h"
+#include "../includes/malloc.h"
 #include <string.h>
 
 // Funcion grande que:
@@ -40,7 +40,7 @@ void *realloc(void *chunk, size_t resize)
 
     if (min_split_size && raw_size <= SMALL_CHUNK)
     {
-        if (is_free(fwd) && resize > raw_size)
+        if (ptr_c->fwd && is_free(fwd) && resize > raw_size)
         {
             if (resize <= (size_used + unflag_size(fwd->size)))
             {
@@ -56,8 +56,8 @@ void *realloc(void *chunk, size_t resize)
         else if (resize < raw_size && (raw_size - resize) >= min_split_size)
         {
             fwd = (Chunk *)((char *)ptr_c + unflag_size(ptr_c->size));
-            if (fwd)
-                fwd->prev_size = (ptr_c->size - resize);
+            if (ptr_c->fwd)
+                fwd->prev_size = unflag_size(ptr_c->size - resize);
             fwd = (Chunk *)((char *)ptr_c + resize);
             fwd->prev_size = resize;
             fwd->size = (ptr_c->size - resize);
